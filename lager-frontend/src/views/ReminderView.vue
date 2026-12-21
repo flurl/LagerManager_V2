@@ -8,7 +8,7 @@
     </v-row>
 
     <v-row dense class="mb-2" align="center">
-      <v-col cols="12" sm="4">
+      <v-col cols="12" sm="3">
         <v-text-field v-model="filterText" label="Suche (Nr., Adresse)" prepend-inner-icon="mdi-magnify"
           clearable density="compact" hide-details />
       </v-col>
@@ -18,9 +18,12 @@
       <v-col cols="12" sm="2">
         <v-text-field v-model="filterTo" label="Datum bis" type="date" clearable density="compact" hide-details />
       </v-col>
-      <v-col cols="12" sm="4">
+      <v-col cols="12" sm="3">
         <v-select v-model="filterStatus" :items="statusOptions" label="Status" multiple chips closable-chips
           clearable density="compact" hide-details />
+      </v-col>
+      <v-col cols="12" sm="2">
+        <v-checkbox v-model="filterOverdue" label="Nur überfällige" density="compact" hide-details />
       </v-col>
     </v-row>
 
@@ -239,6 +242,7 @@ const filterText = ref('')
 const filterFrom = ref('')
 const filterTo = ref('')
 const filterStatus = ref([])
+const filterOverdue = ref(false)
 const loading = ref(false)
 
 const filteredItems = computed(() => {
@@ -250,6 +254,7 @@ const filteredItems = computed(() => {
     if (filterFrom.value && item.reminder_date < filterFrom.value) return false
     if (filterTo.value && item.reminder_date > filterTo.value) return false
     if (filterStatus.value?.length && !filterStatus.value.includes(item.status)) return false
+    if (filterOverdue.value && !isOverdue(item)) return false
     return true
   })
 })
@@ -346,6 +351,11 @@ function openEdit(item) {
 }
 
 function today() { return new Date().toISOString().slice(0, 10) }
+
+// Issued (so still unpaid) and past its payment deadline; drafts have no deadline yet.
+function isOverdue(item) {
+  return item.status === 'issued' && !!item.due_date && item.due_date < today()
+}
 
 async function save() {
   try {
