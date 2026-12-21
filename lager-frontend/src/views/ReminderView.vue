@@ -8,15 +8,19 @@
     </v-row>
 
     <v-row dense class="mb-2" align="center">
-      <v-col cols="12" sm="5">
+      <v-col cols="12" sm="4">
         <v-text-field v-model="filterText" label="Suche (Nr., Adresse)" prepend-inner-icon="mdi-magnify"
           clearable density="compact" hide-details />
       </v-col>
-      <v-col cols="12" sm="3">
+      <v-col cols="12" sm="2">
         <v-text-field v-model="filterFrom" label="Datum von" type="date" clearable density="compact" hide-details />
       </v-col>
-      <v-col cols="12" sm="3">
+      <v-col cols="12" sm="2">
         <v-text-field v-model="filterTo" label="Datum bis" type="date" clearable density="compact" hide-details />
+      </v-col>
+      <v-col cols="12" sm="4">
+        <v-select v-model="filterStatus" :items="statusOptions" label="Status" multiple chips closable-chips
+          clearable density="compact" hide-details />
       </v-col>
     </v-row>
 
@@ -234,6 +238,7 @@ const reminderLevels = computed(() => Array.from({ length: reminderMaxLevel.valu
 const filterText = ref('')
 const filterFrom = ref('')
 const filterTo = ref('')
+const filterStatus = ref([])
 const loading = ref(false)
 
 const filteredItems = computed(() => {
@@ -244,6 +249,7 @@ const filteredItems = computed(() => {
     }
     if (filterFrom.value && item.reminder_date < filterFrom.value) return false
     if (filterTo.value && item.reminder_date > filterTo.value) return false
+    if (filterStatus.value?.length && !filterStatus.value.includes(item.status)) return false
     return true
   })
 })
@@ -304,6 +310,7 @@ const headers = [
 
 const STATUS_LABELS = { draft: 'Entwurf', issued: 'Ausgestellt', paid: 'Bezahlt' }
 const STATUS_COLORS = { draft: 'grey', issued: 'warning', paid: 'success' }
+const statusOptions = Object.entries(STATUS_LABELS).map(([value, title]) => ({ value, title }))
 function statusLabel(s) { return STATUS_LABELS[s] || s }
 function statusColor(s) { return STATUS_COLORS[s] || 'grey' }
 
