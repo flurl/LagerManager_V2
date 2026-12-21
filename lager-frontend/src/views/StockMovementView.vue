@@ -16,16 +16,25 @@
     </v-row>
 
     <v-row dense class="mb-2">
-      <v-col cols="3">
+      <v-col cols="2">
         <v-autocomplete v-model="filterPartner" :items="partnerOptions" label="Partner" clearable density="compact"
           hide-details />
       </v-col>
-      <v-col cols="5">
+      <v-col cols="4">
         <v-autocomplete v-model="filterArticles" :items="warehouseArticles" multiple chips closable-chips
           item-title="article_name" item-value="article" label="Artikel" clearable density="compact" hide-details />
       </v-col>
-      <v-col cols="4">
+      <v-col cols="3">
         <v-text-field v-model="filterComment" label="Kommentar" clearable density="compact" hide-details />
+      </v-col>
+      <v-col cols="3" class="d-flex align-center">
+        <v-text-field v-model="filterFlagDate" label="Flagged" type="date" clearable density="compact"
+          hide-details :disabled="filterFlagMode === 'none'" />
+        <v-btn-toggle v-model="filterFlagMode" mandatory density="compact" variant="outlined" divided class="ml-2">
+          <v-btn value="before" size="small">Vor</v-btn>
+          <v-btn value="after" size="small">Nach</v-btn>
+          <v-btn value="none" size="small">Ohne</v-btn>
+        </v-btn-toggle>
       </v-col>
     </v-row>
 
@@ -140,6 +149,8 @@ const rowTop = ref(0)
 const filterPartner = ref(null)
 const filterArticles = ref([])
 const filterComment = ref('')
+const filterFlagDate = ref(null)
+const filterFlagMode = ref('before')
 const warehouseArticles = ref([])
 
 const overlayAbove = computed(() => rowBottom.value > window.innerHeight / 2)
@@ -165,6 +176,18 @@ const filteredMovements = computed(() => {
   if (filterComment.value) {
     const q = filterComment.value.toLowerCase()
     list = list.filter(m => m.comment?.toLowerCase().includes(q))
+  }
+  if (filterFlagMode.value === 'none') {
+    // "Ohne" shows only unflagged movements; the date is ignored
+    list = list.filter(m => !m.flag)
+  } else if (filterFlagDate.value) {
+    // Compare local calendar days (YYYY-MM-DD); the selected day itself is included either way
+    const selected = filterFlagDate.value
+    list = list.filter(m => {
+      if (!m.flag) return false
+      const flagDay = toLocalIsoDate(m.flag)
+      return filterFlagMode.value === 'before' ? flagDay <= selected : flagDay >= selected
+    })
   }
   return list
 })
@@ -282,6 +305,12 @@ function formatDateTime(dt) {
   return dt ? new Date(dt).toLocaleString('de-AT') : ''
 }
 
+function toLocalIsoDate(dt) {
+  const d = new Date(dt)
+  const pad = n => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 function formatCurrency(val) {
   return val != null ? Number(val).toFixed(2) + '\u00a0€' : ''
 }
@@ -307,6 +336,8 @@ watch(() => periodStore.currentPeriodId, () => {
   filterPartner.value = null
   filterArticles.value = []
   filterComment.value = ''
+  filterFlagDate.value = null
+  filterFlagMode.value = 'before'
   fetchMovements()
   fetchWarehouseArticles()
 })
@@ -314,6 +345,8 @@ watch(movementType, () => {
   filterPartner.value = null
   filterArticles.value = []
   filterComment.value = ''
+  filterFlagDate.value = null
+  filterFlagMode.value = 'before'
   fetchMovements()
 })
 watch(filterArticles, fetchMovements)
