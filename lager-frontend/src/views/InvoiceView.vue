@@ -109,7 +109,7 @@
                   :color="item.status === 'paid' ? 'success' : 'primary'"
                   @click.stop="openPayments(item)">mdi-cash-multiple</v-icon>
               </template></v-tooltip>
-              <v-tooltip v-if="isOverdue(item) && !item.reverses" text="Mahnung erstellen"><template #activator="{ props }">
+              <v-tooltip v-if="isOverdue(item)" text="Mahnung erstellen"><template #activator="{ props }">
                 <v-icon v-bind="props" size="small" class="ml-1" color="warning" @click.stop="createReminder(item)">mdi-bell-alert</v-icon>
               </template></v-tooltip>
               <v-tooltip v-if="OPEN_STATUSES.includes(item.status) && !item.reverses" text="Stornieren"><template #activator="{ props }">
@@ -381,8 +381,9 @@ const highlightColor = computed(() => hexToRgba(primaryColor.value, 0.12))
 const overdueColor = computed(() => hexToRgba(theme.current.value.colors.error, 0.15))
 
 const today = new Date().toISOString().slice(0, 10)
+// A Stornorechnung only cancels another invoice and is never paid itself, so it is never overdue.
 function isOverdue(item) {
-  return OPEN_STATUSES.includes(item.status) && item.due_date && item.due_date < today
+  return !item.reverses && OPEN_STATUSES.includes(item.status) && item.due_date && item.due_date < today
 }
 
 const items = ref([])

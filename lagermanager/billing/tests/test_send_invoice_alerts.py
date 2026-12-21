@@ -93,6 +93,22 @@ class SendInvoiceAlertsCommandTest(TestCase):
         self.assertIn('No overdue invoices', out)
         self.assertEqual(Notification.objects.count(), 0)
 
+    def test_reversal_invoice_not_counted(self) -> None:
+        """A past-due Stornorechnung triggers no alert.
+
+        It only cancels another invoice and is never paid itself, so its due date
+        must not make it overdue.
+        """
+        original: Invoice = _make_invoice(status=Invoice.Status.CANCELLED, due_date=_YESTERDAY)
+        reversal: Invoice = _make_invoice(due_date=_YESTERDAY, address=original.address)
+        reversal.reverses = original
+        reversal.save()
+        self._subscribe()
+
+        out = self._call()
+        self.assertIn('No overdue invoices', out)
+        self.assertEqual(Notification.objects.count(), 0)
+
     def test_draft_invoice_not_counted(self) -> None:
         _make_invoice(status=Invoice.Status.DRAFT, due_date=_YESTERDAY)
         self._subscribe()

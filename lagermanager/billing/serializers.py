@@ -473,6 +473,10 @@ class ReminderSerializer(serializers.ModelSerializer[Reminder]):
         # what ReminderViewSet.issue refuses.
         if self.instance is None:
             invoice = data.get('invoice')
+            # A Stornorechnung only cancels another invoice and is never paid itself.
+            if invoice is not None and invoice.is_reversal:
+                raise serializers.ValidationError(
+                    {'invoice': 'Für Stornorechnungen können keine Mahnungen erstellt werden.'})
             if invoice is not None and invoice.status not in Invoice.OPEN_STATUSES:
                 raise serializers.ValidationError(
                     {'invoice': 'Mahnungen können nur für offene Rechnungen erstellt werden.'})

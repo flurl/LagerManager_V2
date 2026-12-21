@@ -1261,6 +1261,12 @@ class InvoiceViewSet(DocumentEmailMixin, DocumentAttachmentMixin, AuditLogHistor
     @action(detail=True, methods=['post'], url_path='create-reminder')
     def create_reminder(self, request: Request, pk: str | None = None) -> Response:
         invoice: Invoice = self.get_object()
+        # A Stornorechnung only cancels another invoice and is never paid itself.
+        if invoice.is_reversal:
+            return Response(
+                {'detail': 'Für Stornorechnungen können keine Mahnungen erstellt werden.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
         if invoice.status not in Invoice.OPEN_STATUSES:
             return Response(
                 {'detail': 'Mahnungen können nur für offene Rechnungen erstellt werden.'},
@@ -1394,6 +1400,12 @@ class ReminderViewSet(DocumentEmailMixin, DocumentAttachmentMixin, AuditLogHisto
             return Response(
                 {'detail': 'Die Rechnung ist nicht mehr offen — diese Mahnung kann '
                            'nicht ausgestellt werden.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        # A Stornorechnung is never owed: issuing would burn a number and book a fee.
+        if reminder.invoice.is_reversal:
+            return Response(
+                {'detail': 'Für Stornorechnungen können keine Mahnungen ausgestellt werden.'},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         with transaction.atomic():

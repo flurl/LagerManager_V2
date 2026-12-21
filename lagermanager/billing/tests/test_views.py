@@ -487,6 +487,55 @@ class InvoiceViewSetTests(APITestCase):
         resp = self.client.post(f'/api/invoices/{invoice.pk}/create-reminder/')
         self.assertEqual(resp.status_code, 201)
 
+    def _make_reversal(self) -> Invoice:
+        """An issued Stornorechnung for a cancelled original — open by status, yet never owed."""
+        original = _make_invoice(self.address, status='cancelled')
+        reversal = _make_invoice(self.address, status='issued')
+        reversal.reverses = original
+        reversal.save(update_fields=['reverses'])
+        return reversal
+
+    def test_create_reminder_refused_on_a_reversal(self) -> None:
+        """The create-reminder action refuses a Stornorechnung (400, no reminder).
+
+        It only cancels another invoice and is never paid itself, so there is nothing to dun.
+        """
+        reversal = self._make_reversal()
+        resp = self.client.post(f'/api/invoices/{reversal.pk}/create-reminder/')
+        self.assertEqual(resp.status_code, 400)
+        self.assertFalse(Reminder.objects.filter(invoice=reversal).exists())
+
+    def test_reminder_cannot_be_created_for_a_reversal(self) -> None:
+        """POST /api/reminders/ for a Stornorechnung is rejected on the invoice field."""
+        reversal = self._make_reversal()
+        resp = self.client.post('/api/reminders/', {
+            'invoice': reversal.pk,
+            'level': 1,
+            'reminder_date': '2026-07-20',
+            'due_date': '2026-08-03',
+            'fee': '0.00',
+        })
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn('invoice', resp.json())
+
+    def test_a_draft_reminder_for_a_reversal_cannot_be_issued(self) -> None:
+        """A draft reminder for a Stornorechnung (e.g. from before this rule) cannot be issued.
+
+        Issuing would assign a number and book a fee on something that is never owed.
+        """
+        reversal = self._make_reversal()
+        reminder = Reminder.objects.create(
+            invoice=reversal,
+            level=1,
+            reminder_date=datetime.date(2026, 7, 20),
+            due_date=datetime.date(2026, 8, 3),
+        )
+        resp = self.client.post(f'/api/reminders/{reminder.pk}/issue/')
+        self.assertEqual(resp.status_code, 400)
+        reminder.refresh_from_db()
+        self.assertEqual(reminder.status, Reminder.Status.DRAFT)
+        self.assertIsNone(reminder.number)
+
     def test_cancel_carries_the_customer_to_the_storno(self) -> None:
         invoice = _make_invoice(self.address, status='issued')
         _add_line(invoice, self.tax, quantity='1', unit_price='100.00')

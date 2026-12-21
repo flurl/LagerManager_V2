@@ -21,11 +21,14 @@ class Command(BaseCommand):
         today: datetime.date = _get_today()
 
         # OPEN_STATUSES rather than just issued/sent: a partially paid invoice
-        # still has an open amount and must keep being dunned.
+        # still has an open amount and must keep being dunned. A Stornorechnung
+        # only cancels another invoice and is never paid itself, so it is never
+        # overdue.
         overdue: list[Invoice] = list(
             Invoice.objects.filter(
                 status__in=Invoice.OPEN_STATUSES,
                 due_date__lt=today,
+                reverses__isnull=True,
             ).select_related('address', 'customer').order_by('due_date')
         )
 

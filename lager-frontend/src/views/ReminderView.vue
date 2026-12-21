@@ -232,8 +232,9 @@ const invoices = ref([])
 // rest. An already-linked invoice stays listed so editing a draft whose invoice
 // was settled meanwhile does not blank the field.
 const OPEN_INVOICE_STATUSES = ['issued', 'sent', 'partially_paid']
+// Stornorechnungen are never dunned: they only cancel another invoice.
 const selectableInvoices = computed(() => invoices.value.filter(
-  inv => OPEN_INVOICE_STATUSES.includes(inv.status) || inv.id === form.value.invoice,
+  inv => (OPEN_INVOICE_STATUSES.includes(inv.status) && !inv.reverses) || inv.id === form.value.invoice,
 ))
 const reminderFeeDefault = ref(0)
 const reminderMaxLevel = ref(3)
